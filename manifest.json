@@ -1,0 +1,12 @@
+
+{
+  "name": "Namdev Gaming",
+  "short_name": "Namdev",
+  "description": "Extreme Racing 3D",
+  "start_url": "./Game.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050510",
+  "theme_color": "#050510"
+}

@@ -1,0 +1,372 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Namdev Gaming</title>
+
+<meta name="theme-color" content="#050510">
+<meta name="description" content="Namdev Gaming - Extreme Racing 3D">
+<link rel="manifest" href="manifest.json">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+
+body{
+ background:#050510;
+ color:white;
+ font-family:Arial,sans-serif;
+ overflow:hidden;
+ text-align:center;
+ touch-action:pan-y;
+}
+
+h2{
+ padding:12px;
+ color:#00f7ff;
+ letter-spacing:2px;
+}
+
+#game{
+ width:100%;
+ height:75vh;
+ max-width:500px;
+ margin:auto;
+ position:relative;
+ overflow:hidden;
+ background:linear-gradient(#101044,#222);
+ border:3px solid #00eaff;
+ border-radius:12px;
+}
+
+canvas{
+ width:100%;
+ height:100%;
+ display:block;
+}
+
+#menu{
+ position:absolute;
+ inset:0;
+ background:#000d;
+ display:flex;
+ flex-direction:column;
+ justify-content:center;
+ align-items:center;
+ gap:18px;
+}
+
+#menu h1{color:#00f7ff}
+#menu p{color:#ddd}
+
+button{
+ background:linear-gradient(45deg,#00d9ff,#0066ff);
+ border:0;
+ border-radius:14px;
+ padding:15px 25px;
+ color:white;
+ font-size:20px;
+ font-weight:bold;
+ cursor:pointer;
+ touch-action:none;
+}
+
+#hud{
+ position:absolute;
+ top:10px;
+ left:10px;
+ text-align:left;
+ font-size:18px;
+ text-shadow:0 0 8px cyan;
+}
+
+#controls{
+ max-width:500px;
+ margin:12px auto;
+ display:flex;
+ justify-content:space-around;
+ gap:10px;
+}
+
+#controls button{
+ width:28%;
+ font-size:25px;
+}
+
+#nitro{
+ background:linear-gradient(45deg,orange,red);
+}
+
+footer{
+ color:#888;
+ font-size:11px;
+ margin-top:5px;
+}
+</style>
+</head>
+
+<body>
+
+<h2>🏎️ NAMDEV GAMING</h2>
+
+<div id="game">
+
+<canvas id="canvas"></canvas>
+
+<div id="hud">
+ SCORE: <span id="score">0</span><br>
+ SPEED: <span id="speed">0</span>
+</div>
+
+<div id="menu">
+ <h1>🔥 EXTREME RACING</h1>
+ <p>Welcome to Namdev Gaming</p>
+ <p>Are you ready to race?</p>
+ <button onclick="startGame()">START GAME</button>
+</div>
+
+</div>
+
+<div id="controls">
+ <button id="left">⬅️</button>
+ <button id="nitro">⚡</button>
+ <button id="right">➡️</button>
+</div>
+
+<footer>© Namdev Gaming</footer>
+
+<script>
+const canvas=document.getElementById("canvas");
+const ctx=canvas.getContext("2d");
+const game=document.getElementById("game");
+const menu=document.getElementById("menu");
+
+function resize(){
+ canvas.width=game.clientWidth*devicePixelRatio;
+ canvas.height=game.clientHeight*devicePixelRatio;
+ ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+}
+
+resize();
+window.addEventListener("resize",resize);
+
+let W=()=>game.clientWidth;
+let H=()=>game.clientHeight;
+
+let player,enemies,score,speed,running;
+let roadOffset=0;
+let keys={};
+let nitro=false;
+let animationId=null;
+
+function startGame(){
+
+ if(animationId!==null){
+  cancelAnimationFrame(animationId);
+  animationId=null;
+ }
+
+ player={x:W()/2-20,y:H()-110};
+ enemies=[];
+ score=0;
+ speed=6;
+ roadOffset=0;
+ running=true;
+
+ keys={left:false,right:false};
+ nitro=false;
+
+ menu.style.display="none";
+ animationId=requestAnimationFrame(loop);
+}
+
+function car(x,y,color,enemy=false){
+
+ ctx.save();
+ ctx.translate(x,y);
+
+ ctx.fillStyle="#080808";
+ ctx.fillRect(-5,8,8,23);
+ ctx.fillRect(41,8,8,23);
+ ctx.fillRect(-5,65,8,23);
+ ctx.fillRect(41,65,8,23);
+
+ ctx.fillStyle=color;
+ ctx.beginPath();
+ ctx.roundRect(0,0,40,90,10);
+ ctx.fill();
+
+ ctx.fillStyle="#8ceeff";
+ ctx.fillRect(6,15,28,19);
+
+ ctx.fillStyle="#12243a";
+ ctx.fillRect(6,43,28,20);
+
+ ctx.fillStyle=enemy?"#ff0000":"#ffffff";
+ ctx.fillRect(5,2,9,5);
+ ctx.fillRect(26,2,9,5);
+
+ ctx.restore();
+}
+
+function drawRoad(){
+
+ let w=W(),h=H();
+
+ ctx.fillStyle="#14712d";
+ ctx.fillRect(0,0,w,h);
+
+ let roadW=w*.76;
+ let left=(w-roadW)/2;
+
+ ctx.fillStyle="#24242b";
+ ctx.fillRect(left,0,roadW,h);
+
+ ctx.fillStyle="white";
+ ctx.fillRect(left,0,5,h);
+ ctx.fillRect(left+roadW-5,0,5,h);
+
+ ctx.fillStyle="#fff";
+
+ for(let i=-1;i<12;i++){
+  let y=(i*65+roadOffset)%(h+65);
+  ctx.fillRect(w/2-4,y,8,35);
+ }
+
+ roadOffset=(roadOffset+speed)%(h+65);
+}
+
+function loop(){
+
+ if(!running)return;
+
+ let w=W(),h=H();
+
+ drawRoad();
+
+ let boost=nitro?1.8:1;
+ let move=speed*boost;
+
+ if(keys.left)player.x-=6;
+ if(keys.right)player.x+=6;
+
+ player.x=Math.max(w*.13,
+ Math.min(w*.87-40,player.x));
+
+ if(Math.random()<0.025){
+
+  let lanes=[w*.23,w*.43,w*.63];
+
+  enemies.push({
+   x:lanes[Math.floor(Math.random()*lanes.length)],
+   y:-100,
+   color:["#ff2020","#ffcc00","#cc44ff"]
+   [Math.floor(Math.random()*3)]
+  });
+ }
+
+ enemies.forEach(e=>{
+
+  e.y+=move;
+  car(e.x,e.y,e.color,true);
+
+  if(
+   player.x<e.x+40 &&
+   player.x+40>e.x &&
+   player.y<e.y+90 &&
+   player.y+90>e.y
+  ){
+   endGame();
+  }
+
+ });
+
+ if(!running)return;
+
+ enemies=enemies.filter(e=>e.y<h+100);
+
+ car(player.x,player.y,"#00eaff");
+
+ score+=Math.round(move);
+
+ document.getElementById("score").innerText=score;
+ document.getElementById("speed").innerText=
+ Math.round(move*15)+" km/h";
+
+ animationId=requestAnimationFrame(loop);
+}
+
+function endGame(){
+
+ running=false;
+ animationId=null;
+
+ menu.style.display="flex";
+
+ menu.innerHTML=`
+ <h1>💥 GAME OVER</h1>
+ <h2>Score: ${score}</h2>
+ <button onclick="startGame()">RESTART</button>
+ `;
+}
+
+function hold(id,key){
+
+ let b=document.getElementById(id);
+
+ b.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  keys[key]=true;
+  b.setPointerCapture(e.pointerId);
+ });
+
+ ["pointerup","pointercancel","lostpointercapture"]
+ .forEach(ev=>{
+  b.addEventListener(ev,()=>keys[key]=false);
+ });
+}
+
+hold("left","left");
+hold("right","right");
+
+const nitroButton=document.getElementById("nitro");
+
+nitroButton.addEventListener("pointerdown",e=>{
+ e.preventDefault();
+ nitro=true;
+ nitroButton.setPointerCapture(e.pointerId);
+});
+
+["pointerup","pointercancel","lostpointercapture"]
+.forEach(ev=>{
+ nitroButton.addEventListener(ev,()=>nitro=false);
+});
+
+document.addEventListener("keydown",e=>{
+
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=true;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=true;
+ if(e.key===" ")nitro=true;
+
+});
+
+document.addEventListener("keyup",e=>{
+
+ if(e.key==="ArrowLeft"||e.key==="a")keys.left=false;
+ if(e.key==="ArrowRight"||e.key==="d")keys.right=false;
+ if(e.key===" ")nitro=false;
+
+});
+
+// PWA Service Worker
+if("serviceWorker" in navigator){
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("./sw.js")
+  .catch(error=>console.log("SW error:",error));
+ });
+}
+</script>
+
+</body>
+</html>
